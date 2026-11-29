@@ -1,229 +1,198 @@
-import React, { useEffect, useState } from 'react'
-import images from '../images'
-import globalStyles from '../globals'
-import imageStyles from '../imagestyles'
-import { ScrollView, View, StyleSheet, Image } from 'react-native'
-import { FAB, Modal, Portal, Text, SegmentedButtons, TextInput, Button, Card, Menu, Chip } from 'react-native-paper'
-import { Navbar } from '../components'
-import FarmerPendingCard from '../components/FarmerPendingCard'
-import { checkLoggedIn } from '../utils'
-import { useCreateListing, useListingsFarmer, useListingsAll } from '../hooks/listing'
-import { useTransactions, useUpdateTransaction } from '../hooks/transaction'
-import { useCrops } from '../hooks/crops'
-import AsyncStorage from '@react-native-async-storage/async-storage';
+import React, { useMemo, useState } from "react";
+import { StyleSheet, View } from "react-native";
+import { FAB } from "react-native-paper";
+import AppHeader from "../components/AppHeader";
+import ConfirmSheet from "../components/ConfirmSheet";
+import Greeting from "../components/Greeting";
+import ListCropSheet from "../components/ListCropSheet";
+import ProfileSheet from "../components/ProfileSheet";
+import { DealCard, ListingCard, OfferCard } from "../components/cards";
+import images from "../components/images";
+import { EmptyState, ErrorBanner, Grid, Loader, Page, SectionTitle, StatCard, StatRow, Tabs, useLayout } from "../components/ui";
+import { errorMessage } from "../lib/api";
+import { useAuth } from "../lib/auth";
+import { actions, useListings, useTransactions } from "../lib/data";
+import { ACTIVE_DEAL, ALL_DEALS, formatINR, formatQtl } from "../lib/format";
+import { useToast } from "../lib/toast";
 
+const LISTING_ORDER = { open: 0, sold: 1, withdrawn: 2 };
 
-const FarmerDashboard = ({ navigation, route }) => {
-  console.log(navigation)
-  const containerStyle = { backgroundColor: 'white', padding: 20 };
-  const [currName, setCurrName] = useState("")
-  const [selectedList, setSelectedList] = useState("Dashboard")
-  const [currID, setCurrID] = useState("")
-  const { crops, error, isLoading } = useCrops()
-  const { transactions, error: transError, isLoading: transLoading } = useTransactions()
-  const { listingCreator, listingCreating } = useCreateListing();
-  const {transactionUpdating, transactionUpdater} = useUpdateTransaction()
-  const { listings } = useListingsAll();
-  useEffect(() => {
-    (async () => {
-      const { username, id } = await checkLoggedIn(navigation)
-      setCurrName(username)
-      setCurrID(id)
-    })()
-  }, [])
-  const [open, setOpen] = useState(false)
-  const [crop, setCrop] = useState("")
-  const [quantity, setQuantity] = useState("")
-  const [recipient, setRecipient] = useState("")
-  const handlePending = async (id, dealer, farmer, crop_register, price, status, created_at) => {
+export default function FarmerDashboard() {
+  const { user } = useAuth();
+  const toast = useToast();
+  const { isMedium } = useLayout();
+  const { listings, isLoading: listingsLoading, error: listingsError, mutate: reloadListings } = useListings();
+  const { transactions, isLoading: dealsLoading, error: dealsError, mutate: reloadDeals } = useTransactions();
+  const [tab, setTab] = useState(null);
+  const [selling, setSelling] = useState(false);
+  const [confirm, setConfirm] = useState(null);
+  const [editing, setEditing] = useState(false);
+  const [refreshing, setRefreshing] = useState(false);
+
+  const offers = transactions.filter((t) => t.status === "waiting_for_farmer");
+  const deals = transactions.filter((t) => ALL_DEALS.includes(t.status));
+  const activeDeals = deals.filter((t) => ACTIVE_DEAL.includes(t.status));
+  const openListings = listings.filter((l) => l.status === "open");
+  const earned = deals.filter((t) => t.status === "payment_done").reduce((s, t) => s + t.total, 0);
+  const expected = activeDeals.reduce((s, t) => s + t.total, 0);
+  const sortedListings = useMemo(
+    () => [...listings].sort((a, b) => LISTING_ORDER[a.status] - LISTING_ORDER[b.status]),
+    [listings]
+  );
+  const current = tab ?? (offers.length ? "offers" : "crops");
+
+  const reload = () => Promise.all([reloadListings(), reloadDeals()]);
+  const refresh = async () => {
+    setRefreshing(true);
+    await reload();
+    setRefreshing(false);
+  };
+
+  const run = async (fn, success) => {
     try {
-      const response = await transactionUpdater({id : id, dealer : dealer.id, farmer : farmer.id, crop_register : crop_register.id, price : price, status : status, created_at : created_at})
-      console.log(response)
-    } catch (error) {
-      console.log(error)
+      await fn();
+      toast(success);
+    } catch (e) {
+      toast(errorMessage(e), "error");
     }
-  }
-  const handleList = async () => {
-    if (crop != "" && quantity != "" && recipient != "") {
-      try {
-        //diff crop against known crops
-        console.log(crops)
-        let match = false;
-        crops.forEach(cropobj => {
-          if (cropobj.name === crop) {
-            match = true;
-          }
-        });
-        if (!match) {
-          //invalid crop
-          console.log("Error, invalid crop")
-          return;
-        }
-        const currFarmer = await AsyncStorage.getItem("id")
-        const currFarmerName = await AsyncStorage.getItem("username")
-        const currCity = await AsyncStorage.getItem("city")
-        const response = await listingCreator({ farmer: currFarmer, quantity: quantity, name: crop, dealer_type: recipient, farmer_name: currFarmerName, farmer_city: currCity });
-        console.log(response)
-        setOpen(false)
-      }
-      catch (error) {
-        console.log(error)
-      }
-    }
-  }
-  //filter listings for the ones made by current farmer
-  const farmerListings = listings && listings.filter((listing) => listing.farmer === currID)
-  const farmerPendingDeals = currID != "" && transactions && transactions.filter((trans) => {
-    return trans.farmer.id === currID && trans.status === "waiting_for_farmer"
-  })
+    await reload();
+  };
 
-  const farmerDoneDeals = currID != "" && transactions && transactions.filter((trans) => {
-    //exploits the fact that status has only 6 possible states
-    console.log(`id is : ${currID}`)
-    console.log(trans.farmer.id)
-    console.log(trans.status)
-    return trans.farmer.id === currID && (trans.status === "deal_done" || trans.status === "delivered" || trans.status === "payment_done")
-  })
-  const displayListings = farmerListings && farmerListings.map(listing => {
-    let cropMSP
-    crops && crops.forEach(crop => {
-      if (crop.name === listing.name) {
-        cropMSP = crop.msp
-      }
-    })
-    return (
-      <Card key={listing.id} style={styles.cards}>
-        <Card.Content style={{ flexDirection: "row", justifyContent: "space-between" }}>
-          <Text variant='bodyMedium'>{listing.name}</Text>
-          <Text variant="bodyLarge" style={{ color: "#128100" }}>By MSP : Rs {cropMSP * listing.quantity}</Text>
-        </Card.Content>
-        <Card.Content>
-          <Text variant='bodyMedium'>Quantity : {listing.quantity}</Text>
-          <Text variant='bodySmall'>MSP  : {cropMSP} rupees per kg</Text>
-        </Card.Content>
-      </Card>
-    )
-  })
-  const displayDoneDeals = farmerDoneDeals && farmerDoneDeals.map((deal) => {
-    let statusDisplay = ""
-    let statusColor = ""
-    if (deal.status === "deal_done") {
-      statusDisplay = "To be delivered"
-      statusColor = "#B4B800"
-    }
+  const accept = (deal) =>
+    setConfirm({
+      title: "Accept this offer?",
+      message: `You will sell ${formatQtl(deal.crop_register.quantity)} of ${deal.crop_register.name} to ${deal.dealer.display_name} for ${formatINR(deal.total)}. Other offers on this crop will be declined automatically.`,
+      action: "Accept offer",
+      onConfirm: () =>
+        run(async () => {
+          await actions.setDealStatus(deal.id, "deal_done");
+          setTab("deals");
+        }, "Offer accepted! Deliver your crop to the dealer."),
+    });
 
-    if (deal.status === "delivered") {
-      statusDisplay = "Delivered"
-      statusColor = "#128100"
-    }
-    if (deal.status === "payment_done") {
-      statusDisplay = "Payment Done"
-      statusColor = "#128100"
-    }
-    return (
-      <Card key={deal.id} style={{...styles.cards,  paddingHorizontal : 0 }}>
-        <Card.Content style={{marginBottom : 8, flexDirection: "row", justifyContent: "space-between", alignItems : "center", marginLeft : -16}}>
-          <Card.Content style={{ flexDirection: "row" }}>
-            <Image source={images["profile"]} style={styles.pfp} />
-            <Text variant='titleMedium'>{deal.dealer.username}</Text>
-          </Card.Content>
-          <Text variant='titleSmall'>{deal.crop_register.farmer_city} Mandi</Text>
-        </Card.Content>
-        <Card.Content style={{ flexDirection: "row", justifyContent : "space-evenly"}}>
-          <Card.Content style={{marginTop : 4}}>
-            <Text variant='titleSmall'>{deal.crop_register.quantity} {deal.crop_register.name}</Text>
-            <Text variant='bodyMedium'>Offer : {deal.price} per kg</Text>
-            <Text></Text>
-          </Card.Content>
-          <Card.Content>
-            <Text variant='titleMedium' style={{ color: "#128100", marginBottom : 8 }}>You get : Rs {deal.price * deal.crop_register.quantity}</Text>
-            <Chip style={{ backgroundColor: statusColor}}>{statusDisplay}</Chip>
-          </Card.Content>
-        </Card.Content>
-      </Card>
-    )
-  })
-  const displayPending = farmerPendingDeals && farmerPendingDeals.map(deal => {
-    return (
-      <FarmerPendingCard deal={deal} handlePending={handlePending} />
-    )
-  })
+  const decline = (deal) =>
+    setConfirm({
+      title: "Decline this offer?",
+      message: `${deal.dealer.display_name}'s offer of ${formatINR(deal.price)}/qtl will be declined. Your crop stays listed for other dealers.`,
+      action: "Decline",
+      danger: true,
+      onConfirm: () => run(() => actions.setDealStatus(deal.id, "rejected"), "Offer declined."),
+    });
+
+  const withdraw = (listing) =>
+    setConfirm({
+      title: "Withdraw this listing?",
+      message: `${listing.name} (${formatQtl(listing.quantity)}) will be removed from the mandi and any pending offers will be declined.`,
+      action: "Withdraw",
+      danger: true,
+      onConfirm: () => run(() => actions.withdrawListing(listing.id), "Listing withdrawn."),
+    });
+
+  const loading = listingsLoading || dealsLoading;
+  const loadError = listingsError || dealsError;
+
   return (
-    <ScrollView style={{}}>
-      <Navbar navigator={navigation} setSelected={setSelectedList}/>
-      <Text variant='headlineMedium' style={{ marginLeft: 8, marginTop: 8 }}>Welcome, {currName}</Text>
-      <View style={{ padding: 16 , display : selectedList === "Your crops" || selectedList === "Dashboard" ? "block" : "none"}}>
-        <Text variant='headlineSmall' style={{ marginLeft: 8, marginTop: 8 }}>Your crops</Text>
-        <View style={{ alignItems: "center", width: "100%", marginTop: 16 }}>
-          {displayListings}
+    <Page
+      header={<AppHeader onRefresh={refresh} onEditProfile={() => setEditing(true)} />}
+      onRefresh={refresh}
+      refreshing={refreshing}
+      footer={
+        <>
+          <FAB icon="plus" label={isMedium ? "Sell a crop" : "Sell crop"} style={styles.fab} color="#fff" onPress={() => setSelling(true)} />
+          <ListCropSheet
+            visible={selling}
+            onDismiss={() => setSelling(false)}
+            onCreated={(l) => {
+              setSelling(false);
+              setTab("crops");
+              toast(`${l.name} listed for sale. Dealers can now send offers.`);
+              reload();
+            }}
+          />
+          <ConfirmSheet confirm={confirm} onDismiss={() => setConfirm(null)} />
+          <ProfileSheet visible={editing} onDismiss={() => setEditing(false)} onSaved={() => { setEditing(false); toast("Profile updated."); }} />
+        </>
+      }
+    >
+      <Greeting
+        name={user?.display_name}
+        line={`${user?.city}, ${user?.state} · Kisaan ID ${user?.id}`}
+        tag={{ label: "Farmer", icon: "sprout" }}
+        art={images.tractor}
+        artStyle={{ width: 150, height: 118 }}
+      />
+      <ErrorBanner message={loadError ? errorMessage(loadError) : null} onRetry={refresh} />
+      <StatRow>
+        <StatCard icon="storefront-outline" label="Crops for sale" value={openListings.length} hint={formatQtl(openListings.reduce((s, l) => s + l.quantity, 0))} onPress={() => setTab("crops")} active={current === "crops"} />
+        <StatCard icon="bell-ring-outline" tone="gold" label="New offers" value={offers.length} hint={offers.length ? "Waiting for you" : "No new offers"} onPress={() => setTab("offers")} active={current === "offers"} />
+        <StatCard icon="truck-outline" tone="blue" label="Deals in progress" value={activeDeals.length} hint={`${formatINR(expected)} expected`} onPress={() => setTab("deals")} active={current === "deals"} />
+        <StatCard icon="cash-check" label="Earned" value={formatINR(earned)} hint="Payments received" onPress={() => setTab("deals")} />
+      </StatRow>
+
+      <Tabs
+        value={current}
+        onChange={setTab}
+        buttons={[
+            { value: "offers", label: `Offers${offers.length ? ` (${offers.length})` : ""}`, icon: "bell-outline" },
+            { value: "crops", label: "My crops", icon: "sprout-outline" },
+            { value: "deals", label: `Deals${deals.length ? ` (${deals.length})` : ""}`, icon: "handshake-outline" },
+          ]}
+      />
+
+      {loading ? (
+        <View style={{ marginTop: 16 }}>
+          <Loader />
         </View>
-      </View>
-      <View style={{ padding: 16, display : selectedList === "Your deals" || selectedList === "Dashboard" ? "block" : "none" }}>
-        <Text variant='headlineSmall' style={{ marginLeft: 8, marginTop: 8 }}>Your deals</Text>
-        <View style={{ alignItems: "center", width: "100%", marginTop: 16 }}>
-          {displayDoneDeals}
-        </View>
-      </View>
-      <View style={{ padding: 16, display : selectedList === "New/Pending offers" || selectedList === "Dashboard" ? "block" : "none"}}>
-        <Text variant='headlineSmall' style={{ marginLeft: 8, marginTop: 8 }}>New/Pending offers</Text>
-        <View style={{ alignItems: "center", width: "100%", marginTop: 16 }}>
-          {displayPending}
-        </View>
-      </View>
-      <Portal>
-        <Modal style={{ alignItems: "center" }} visible={open} contentContainerStyle={containerStyle} onDismiss={() => setOpen(false)}>
-          <Text variant='headlineSmall'>Add crop for sale</Text>
-          <View style={{ marginVertical: 8 }}>
-            <Text style={globalStyles.formLabels}>Crop</Text>
-            <TextInput value={crop} onChangeText={(txt) => setCrop(txt)} style={{ ...globalStyles.textInput, backgroundColor: "#C5F5C2" }} />
-          </View>
-          <View style={{ marginVertical: 8 }}>
-            <Text style={globalStyles.formLabels}>Quantity in kg</Text>
-            <TextInput value={quantity} onChangeText={(txt) => setQuantity(txt)} style={{ ...globalStyles.textInput, backgroundColor: "#C5F5C2" }} />
-          </View>
-          <View style={{ marginVertical: 8 }}>
-            <SegmentedButtons
-              value={recipient}
-              onValueChange={(val) => setRecipient(val)}
-              buttons={[
-                {
-                  value: 'p',
-                  label: 'Private',
-                },
-                {
-                  value: 'g',
-                  label: 'Govt',
-                },
-                {
-                  value: 'b',
-                  label: 'Both'
-                },
-              ]}
-            />
-          </View>
-          <Button mode='contained' width='65%' onPress={handleList}>List</Button>
-        </Modal>
-      </Portal>
-      <FAB icon="plus" label='List crop' style={styles.fab} onPress={() => setOpen(true)} />
-    </ScrollView>
-  )
+      ) : null}
+
+      {!loading && current === "offers" ? (
+        <>
+          <SectionTitle title="Offers from dealers" subtitle="Compare prices and accept the best offer for each crop." />
+          {offers.length ? (
+            <Grid>
+              {offers.map((deal) => (
+                <OfferCard key={deal.id} deal={deal} onAccept={accept} onDecline={decline} />
+              ))}
+            </Grid>
+          ) : (
+            <EmptyState icon="bell-sleep-outline" title="No offers yet" message="When dealers make offers on your crops, they will appear here." action={openListings.length ? null : "Sell a crop"} onAction={() => setSelling(true)} />
+          )}
+        </>
+      ) : null}
+
+      {!loading && current === "crops" ? (
+        <>
+          <SectionTitle title="My crops" subtitle="Everything you have listed in the mandi." />
+          {sortedListings.length ? (
+            <Grid>
+              {sortedListings.map((l) => (
+                <ListingCard key={l.id} listing={l} onWithdraw={withdraw} />
+              ))}
+            </Grid>
+          ) : (
+            <EmptyState title="List your first crop" message="Tell dealers what you are selling. You will get offers at or above MSP." action="Sell a crop" onAction={() => setSelling(true)} />
+          )}
+        </>
+      ) : null}
+
+      {!loading && current === "deals" ? (
+        <>
+          <SectionTitle title="My deals" subtitle="Track delivery and payment for every accepted offer." />
+          {deals.length ? (
+            <Grid>
+              {deals.map((deal) => (
+                <DealCard key={deal.id} deal={deal} perspective="farmer" />
+              ))}
+            </Grid>
+          ) : (
+            <EmptyState icon="handshake-outline" title="No deals yet" message="Accept an offer to start a deal." />
+          )}
+        </>
+      ) : null}
+    </Page>
+  );
 }
 
-export default FarmerDashboard
-
 const styles = StyleSheet.create({
-  fab: {
-    position: 'absolute',
-    bottom : 0,
-    right : 0,
-  },
-  cards: {
-    backgroundColor: "#C5F5C2",
-    width: "80%",
-    marginBottom: 16
-  },
-  pfp: {
-    width: 24,
-    height: 24,
-  }
-})
+  fab: { position: "absolute", right: 20, bottom: 24, backgroundColor: "#1E7B34" },
+});

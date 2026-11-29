@@ -1,44 +1,120 @@
-import React, { useState } from 'react'
-import globalStyles from '../globals'
-import imageStyles from '../imagestyles'
-import images from '../images'
-import { View, Image } from 'react-native'
-import { Text, TextInput, Button } from 'react-native-paper'
-import { authURL } from '../urls'
-import axios from 'axios'
-import AsyncStorage from '@react-native-async-storage/async-storage';
+import React, { useState } from "react";
+import { StyleSheet, View } from "react-native";
+import { Button, Chip, Divider, HelperText, Text, TextInput } from "react-native-paper";
+import AuthLayout from "../components/AuthLayout";
+import { ErrorBanner } from "../components/ui";
+import { useAuth } from "../lib/auth";
+import { errorMessage } from "../lib/api";
+import { useHealth } from "../lib/data";
+import { colors } from "../lib/theme";
 
-export default function Login({navigation}) {
-    const [ID, setID] = useState("")
-    const [passwd, setPasswd] = useState("")
-    const handleLogin = async () => {
-        //navigate to dashboard after logging in and checking whether farmer or dealer
-        await AsyncStorage.clear();
-        if (ID != "" && passwd != "") {
-            //login and navigate accordingly 
-            const response = (await axios.post(authURL, JSON.stringify({ id: ID, password: passwd }), { headers: { "Content-type": "application/json" } })).data
-            setID("")
-            setPasswd("")
-            await AsyncStorage.setItem("id", response.id)
-            await AsyncStorage.setItem("username", response.username)
-            await AsyncStorage.setItem("city", response.city)
-            await AsyncStorage.setItem("state", response.state)
-            await AsyncStorage.setItem("dealer_type", response.dealer_type)
-            await AsyncStorage.setItem("role", response.role)
-            navigation.navigate(response.role === "dealer" ? "ddashboard" : "fdashboard", {id : response.id, name : response.username, city : response.city, dealer_type : response.dealer_type})
-        }
+const DEMOS = [
+  { label: "Farmer", icon: "sprout", id: "KISAAN001", password: "kisaan123" },
+  { label: "Govt dealer", icon: "bank-outline", id: "FCI001", password: "dealer123" },
+  { label: "Private trader", icon: "store-outline", id: "TRADER001", password: "dealer123" },
+];
+
+export default function Login({ navigation }) {
+  const { login } = useAuth();
+  const health = useHealth();
+  const [id, setId] = useState("");
+  const [password, setPassword] = useState("");
+  const [show, setShow] = useState(false);
+  const [error, setError] = useState(null);
+  const [touched, setTouched] = useState(false);
+  const [loading, setLoading] = useState(false);
+
+  const submit = async (creds) => {
+    const uid = creds?.id ?? id;
+    const pwd = creds?.password ?? password;
+    setTouched(true);
+    if (!uid.trim() || !pwd) return;
+    setLoading(true);
+    setError(null);
+    try {
+      await login(uid, pwd);
+    } catch (e) {
+      setError(errorMessage(e));
+      setLoading(false);
     }
-    return (
-        <View style={globalStyles.container}>
-            <Image source={images['logo']} style={imageStyles.logo} />
-            <View style={{ justifyContent: "space-around", width: "100%", alignItems: "center" }}>
-                <Text variant='headlineMedium'>Log in to your account</Text>
-                <TextInput style={{ width: "80%", backgroundColor: "#ffff" }} value={ID} onChangeText={(txt) => setID(txt)} placeholder='Kisaan ID/Dealer ID'></TextInput>
-                <TextInput style={{ width: "80%", backgroundColor: "#ffff" }} value={passwd} onChangeText={(txt) => setPasswd(txt)} placeholder='Password'></TextInput>
-                <Button style={{ marginTop: 12 }} mode='contained' onPress={handleLogin}>Login</Button>
-            </View>
+  };
+
+  return (
+    <AuthLayout title="Welcome back" subtitle="Log in with your Kisaan ID or Dealer ID.">
+      <ErrorBanner message={error} />
+      <TextInput
+        mode="outlined"
+        label="Kisaan ID / Dealer ID"
+        value={id}
+        onChangeText={setId}
+        autoCapitalize="characters"
+        autoCorrect={false}
+        left={<TextInput.Icon icon="card-account-details-outline" />}
+        error={touched && !id.trim()}
+        outlineStyle={{ borderRadius: 12 }}
+        returnKeyType="next"
+      />
+      <TextInput
+        mode="outlined"
+        label="Password"
+        value={password}
+        onChangeText={setPassword}
+        secureTextEntry={!show}
+        left={<TextInput.Icon icon="lock-outline" />}
+        right={<TextInput.Icon icon={show ? "eye-off-outline" : "eye-outline"} onPress={() => setShow((s) => !s)} />}
+        error={touched && !password}
+        outlineStyle={{ borderRadius: 12 }}
+        onSubmitEditing={() => submit()}
+        returnKeyType="go"
+      />
+      {touched && (!id.trim() || !password) ? <HelperText type="error">Enter your ID and password.</HelperText> : null}
+      <Button mode="contained" onPress={() => submit()} loading={loading} disabled={loading} contentStyle={{ height: 50 }} labelStyle={{ fontSize: 16 }}>
+        Log in
+      </Button>
+      <View style={styles.switch}>
+        <Text variant="bodyMedium" style={{ color: colors.muted }}>
+          New to Kisaan e-Mandi?
+        </Text>
+        <Button compact onPress={() => navigation.navigate("register")}>
+          Create an account
+        </Button>
+      </View>
+
+      {health?.demo ? (
+        <View style={{ gap: 10 }}>
+          <View style={styles.dividerRow}>
+            <Divider style={{ flex: 1 }} />
+            <Text variant="labelMedium" style={{ color: colors.subtle }}>
+              OR TRY A DEMO ACCOUNT
+            </Text>
+            <Divider style={{ flex: 1 }} />
+          </View>
+          <View style={styles.demos}>
+            {DEMOS.map((d) => (
+              <Chip
+                key={d.id}
+                icon={d.icon}
+                onPress={() => {
+                  setId(d.id);
+                  setPassword(d.password);
+                  submit(d);
+                }}
+                disabled={loading}
+                style={styles.demoChip}
+              >
+                {d.label}
+              </Chip>
+            ))}
+          </View>
         </View>
-    )
+      ) : null}
+    </AuthLayout>
+  );
 }
 
-
+const styles = StyleSheet.create({
+  switch: { flexDirection: "row", alignItems: "center", justifyContent: "center", flexWrap: "wrap" },
+  dividerRow: { flexDirection: "row", alignItems: "center", gap: 10, marginTop: 4 },
+  demos: { flexDirection: "row", flexWrap: "wrap", gap: 8, justifyContent: "center" },
+  demoChip: { backgroundColor: colors.primarySoft },
+});

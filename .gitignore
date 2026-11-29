@@ -1,2 +1,22 @@
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+*.sqlite3
+staticfiles/
+
+# Environment
+.env
+.env.*
+!.env.example
 /Fci/.env
-/Fci_App/migrations
+
+# OS / IDE
+.DS_Store
+.idea/
+.vscode/
+*:Zone.Identifier
+
+# Vercel
+.vercel
