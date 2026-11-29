@@ -1,24 +1,25 @@
-"""
-URL configuration for Fci project.
+"""Root URL configuration for Kisaan e-Mandi."""
 
-The `urlpatterns` list routes URLs to views. For more information please see:
-    https://docs.djangoproject.com/en/4.2/topics/http/urls/
-Examples:
-Function views
-    1. Add an import:  from my_app import views
-    2. Add a URL to urlpatterns:  path('', views.home, name='home')
-Class-based views
-    1. Add an import:  from other_app.views import Home
-    2. Add a URL to urlpatterns:  path('', Home.as_view(), name='home')
-Including another URLconf
-    1. Import the include() function: from django.urls import include, path
-    2. Add a URL to urlpatterns:  path('blog/', include('blog.urls'))
-"""
+from django.conf import settings
 from django.contrib import admin
-from django.urls import path,include
-
+from django.urls import include, path, re_path
+from django.views.static import serve
 
 urlpatterns = [
     path("admin/", admin.site.urls),
-    path("fci/", include('Fci_App.urls')),
+    path("api/", include("Fci_App.urls")),
+    # Legacy prefix used by the first version of the mobile app.
+    path("fci/", include("Fci_App.urls")),
 ]
+
+
+def spa(request, path=""):
+    """Serve the exported web app, falling back to index.html for client routes."""
+    dist = settings.FRONTEND_DIST
+    if path and (dist / path).is_file():
+        return serve(request, path, document_root=dist)
+    return serve(request, "index.html", document_root=dist)
+
+
+if settings.SERVE_FRONTEND and (settings.FRONTEND_DIST / "index.html").exists():
+    urlpatterns.append(re_path(r"^(?P<path>(?!api/|fci/|admin/).*)$", spa))

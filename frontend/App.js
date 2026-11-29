@@ -1,71 +1,84 @@
-import { StyleSheet, Text, View } from 'react-native';
-import { AppState } from 'react-native';
-import { NavigationContainer } from '@react-navigation/native';
-import { MD3LightTheme as DefaultTheme, PaperProvider } from 'react-native-paper';
-import { createNativeStackNavigator } from '@react-navigation/native-stack';
-import { Splash, Loading, Register, WorkInfo, Login, FarmerDashboard, DealerDashboard } from './pages';
-import { SWRConfig } from 'swr'
+import React from "react";
+import { StatusBar } from "expo-status-bar";
+import { NavigationContainer } from "@react-navigation/native";
+import { createNativeStackNavigator } from "@react-navigation/native-stack";
+import { PaperProvider } from "react-native-paper";
+import { SafeAreaProvider } from "react-native-safe-area-context";
+import { SWRConfig } from "swr";
+import { AuthProvider, useAuth } from "./lib/auth";
+import { theme } from "./lib/theme";
+import { ToastProvider } from "./lib/toast";
+import { DealerDashboard, FarmerDashboard, Login, Register, Splash, Welcome } from "./pages";
+
 const Stack = createNativeStackNavigator();
 
-
-const theme = {
-  ...DefaultTheme,
-  colors: {
-    ...DefaultTheme.colors,
-    primary: 'rgba(18, 129, 0, 1)',
-    secondary: 'yellow',
+const linking = {
+  prefixes: [],
+  config: {
+    screens: {
+      welcome: "",
+      login: "login",
+      register: "register",
+      farmer: "farmer",
+      dealer: "dealer",
+    },
   },
 };
 
-export default function App() {
+const navTheme = {
+  dark: false,
+  colors: {
+    primary: theme.colors.primary,
+    background: theme.colors.background,
+    card: theme.colors.surface,
+    text: theme.colors.onSurface,
+    border: theme.colors.outlineVariant,
+    notification: theme.colors.secondary,
+  },
+};
+
+function Routes() {
+  const { status, user } = useAuth();
+  if (status === "loading") return <Splash />;
   return (
-    <SWRConfig
-      value={{
-        provider: () => new Map(),
-        isVisible: () => {
-          return true;
-        },
-        initFocus(callback) {
-          let appState = AppState.currentState;
-
-          const onAppStateChange = (nextAppState) => {
-            /* If it's resuming from background or inactive mode to active one */
-            if (
-              appState.match(/inactive|background/) &&
-              nextAppState === "active"
-            ) {
-              callback();
-            }
-            appState = nextAppState;
-          };
-
-          // Subscribe to the app state change events
-          const subscription = AppState.addEventListener(
-            "change",
-            onAppStateChange
-          );
-
-          return () => {
-            subscription.remove();
-          };
-        },
-      }}
-    >
-      <PaperProvider theme={theme}>
-        <NavigationContainer>
-          <Stack.Navigator>
-            <Stack.Screen name="loading" component={Loading} />
-            <Stack.Screen name="register" component={Register} />
-            <Stack.Screen name="workinfo" component={WorkInfo} />
-            <Stack.Screen name="login" component={Login} />
-            <Stack.Screen name="fdashboard" component={FarmerDashboard} />
-            <Stack.Screen name="ddashboard" component={DealerDashboard} />
-            <Stack.Screen name="switch" component={Splash} />
-          </Stack.Navigator>
-        </NavigationContainer>
-      </PaperProvider>
+    // A fresh SWR cache per signed-in user so data never leaks between accounts.
+    <SWRConfig key={user?.id || "anon"} value={{ provider: () => new Map(), shouldRetryOnError: false }}>
+      <NavigationContainer
+        linking={linking}
+        theme={navTheme}
+        documentTitle={{ formatter: (options) => (options?.title ? `${options.title} · Kisaan e-Mandi` : "Kisaan e-Mandi") }}
+      >
+        <Stack.Navigator screenOptions={{ headerShown: false, animation: "fade" }}>
+          {status === "signedIn" ? (
+            user?.role === "dealer" ? (
+              <Stack.Screen name="dealer" component={DealerDashboard} options={{ title: "Dealer dashboard" }} />
+            ) : (
+              <Stack.Screen name="farmer" component={FarmerDashboard} options={{ title: "Farmer dashboard" }} />
+            )
+          ) : (
+            <>
+              <Stack.Screen name="welcome" component={Welcome} options={{ title: "Fair prices for every harvest" }} />
+              <Stack.Screen name="login" component={Login} options={{ title: "Log in" }} />
+              <Stack.Screen name="register" component={Register} options={{ title: "Create account" }} />
+            </>
+          )}
+        </Stack.Navigator>
+      </NavigationContainer>
     </SWRConfig>
   );
 }
 
-
+export default function App() {
+  return (
+    <SafeAreaProvider>
+      <PaperProvider theme={theme}>
+        <ToastProvider>
+          <AuthProvider>
+            <StatusBar style="dark" />
+            <Routes />
+          </AuthProvider>
+        </ToastProvider>
+      </PaperProvider>
+    </SafeAreaProvider>
+  );
+}
