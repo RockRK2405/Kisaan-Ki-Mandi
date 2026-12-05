@@ -2,7 +2,7 @@ import React, { createContext, useCallback, useContext, useEffect, useMemo, useS
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { api, setAuthToken, setUnauthorizedHandler } from "./api";
 
-const STORAGE_KEY = "kisaan-e-mandi.session";
+const STORAGE_KEY = "kisaan-ki-mandi.session";
 const AuthContext = createContext(null);
 
 export function AuthProvider({ children }) {

@@ -1,7 +1,7 @@
 {
   "expo": {
-    "name": "Kisaan e-Mandi",
-    "slug": "kisaan-e-mandi",
+    "name": "Kisaan ki Mandi",
+    "slug": "kisaan-ki-mandi",
     "version": "2.0.0",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
@@ -15,10 +15,10 @@
     "assetBundlePatterns": ["**/*"],
     "ios": {
       "supportsTablet": true,
-      "bundleIdentifier": "in.kisaanemandi.app"
+      "bundleIdentifier": "in.kisaankimandi.app"
     },
     "android": {
-      "package": "in.kisaanemandi.app",
+      "package": "in.kisaankimandi.app",
       "adaptiveIcon": {
         "foregroundImage": "./assets/adaptive-icon.png",
         "backgroundColor": "#CFEFD0"
@@ -28,8 +28,8 @@
       "bundler": "metro",
       "output": "single",
       "favicon": "./assets/favicon.png",
-      "name": "Kisaan e-Mandi",
-      "shortName": "e-Mandi",
+      "name": "Kisaan ki Mandi",
+      "shortName": "Kisaan ki Mandi",
       "description": "Sell your harvest directly to government and private dealers at fair, MSP-backed prices.",
       "themeColor": "#1E7B34",
       "backgroundColor": "#F4F6F0"

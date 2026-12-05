@@ -24,7 +24,7 @@ export default function AuthLayout({ title, subtitle, children }) {
               Sell your harvest directly — fair prices, no middlemen.
             </Text>
             <Text variant="bodyLarge" style={{ color: colors.primaryDark }}>
-              Kisaan e-Mandi connects farmers with government and private dealers at or above MSP.
+              Kisaan ki Mandi connects farmers with government and private dealers at or above MSP.
             </Text>
           </View>
           <FarmScene width={Math.min(400, width * 0.3, (height - 300) / 1.4)} style={{ alignSelf: "center", marginBottom: -48 }} />

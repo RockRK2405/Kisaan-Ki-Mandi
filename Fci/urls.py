@@ -1,4 +1,4 @@
-"""Root URL configuration for Kisaan e-Mandi."""
+"""Root URL configuration for Kisaan ki Mandi."""
 
 from django.conf import settings
 from django.contrib import admin

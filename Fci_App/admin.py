@@ -2,8 +2,8 @@ from django.contrib import admin
 
 from Fci_App.models import Crop, Crop_register, Transaction, User
 
-admin.site.site_header = "Kisaan e-Mandi administration"
-admin.site.site_title = "Kisaan e-Mandi"
+admin.site.site_header = "Kisaan ki Mandi administration"
+admin.site.site_title = "Kisaan ki Mandi"
 
 
 @admin.register(User)

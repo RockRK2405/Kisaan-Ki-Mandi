@@ -1,5 +1,5 @@
 """
-Django settings for the Kisaan e-Mandi backend.
+Django settings for the Kisaan ki Mandi backend.
 
 Configuration comes from environment variables (see .env.example) so the same
 code runs locally, on Vercel serverless functions, or on any WSGI host.
@@ -96,7 +96,7 @@ if DATABASE_URL:
     }
     PERSISTENT_DATABASE = True
 else:
-    sqlite_path = Path("/tmp/kisaan-e-mandi.sqlite3") if ON_VERCEL else BASE_DIR / "db.sqlite3"
+    sqlite_path = Path("/tmp/kisaan-ki-mandi.sqlite3") if ON_VERCEL else BASE_DIR / "db.sqlite3"
     DATABASES = {
         "default": {
             "ENGINE": "django.db.backends.sqlite3",

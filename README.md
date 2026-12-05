@@ -1,6 +1,6 @@
-# Kisaan e-Mandi
+# Kisaan ki Mandi
 
-Kisaan e-Mandi is a government-regulated digital mandi that lets **farmers sell their harvest directly to government (FCI / state agency) and private dealers** — at or above the Minimum Support Price (MSP), with no middlemen.
+Kisaan ki Mandi is a government-regulated digital mandi that lets **farmers sell their harvest directly to government (FCI / state agency) and private dealers** — at or above the Minimum Support Price (MSP), with no middlemen.
 
 It ships as one codebase that runs as a **web app (deployed on Vercel)** and as an **Android / iOS app** (Expo / React Native), backed by a **Django REST API**.
 

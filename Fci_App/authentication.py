@@ -6,7 +6,7 @@ from rest_framework import authentication, exceptions
 
 from Fci_App.models import User
 
-SALT = "kisaan-e-mandi.auth"
+SALT = "kisaan-ki-mandi.auth"
 
 
 def make_token(user):
