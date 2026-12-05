@@ -1,7 +1,7 @@
 {
-  "name": "kisaan-e-mandi",
+  "name": "kisaan-ki-mandi",
   "private": true,
-  "description": "Kisaan e-Mandi: Django REST API + Expo (React Native) app. See README.md.",
+  "description": "Kisaan ki Mandi: Django REST API + Expo (React Native) app. See README.md.",
   "engines": {
     "node": "22.x"
   },

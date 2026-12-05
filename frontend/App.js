@@ -46,7 +46,7 @@ function Routes() {
       <NavigationContainer
         linking={linking}
         theme={navTheme}
-        documentTitle={{ formatter: (options) => (options?.title ? `${options.title} · Kisaan e-Mandi` : "Kisaan e-Mandi") }}
+        documentTitle={{ formatter: (options) => (options?.title ? `${options.title} · Kisaan ki Mandi` : "Kisaan ki Mandi") }}
       >
         <Stack.Navigator screenOptions={{ headerShown: false, animation: "fade" }}>
           {status === "signedIn" ? (

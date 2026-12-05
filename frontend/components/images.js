@@ -1,5 +1,5 @@
 const images = {
-  logo: require("../assets/logo.svg"),
+  emblem: require("../assets/emblem.png"),
   farmer: require("../assets/farmer.svg"),
   barn: require("../assets/barn.svg"),
   mound: require("../assets/mound.svg"),

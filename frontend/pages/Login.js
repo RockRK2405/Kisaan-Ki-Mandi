@@ -73,7 +73,7 @@ export default function Login({ navigation }) {
       </Button>
       <View style={styles.switch}>
         <Text variant="bodyMedium" style={{ color: colors.muted }}>
-          New to Kisaan e-Mandi?
+          New to Kisaan ki Mandi?
         </Text>
         <Button compact onPress={() => navigation.navigate("register")}>
           Create an account
