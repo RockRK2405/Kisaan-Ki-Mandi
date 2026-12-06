@@ -53,6 +53,7 @@ INSTALLED_APPS = [
 MIDDLEWARE = [
     "Fci_App.middleware.corsmiddleware.CorsMiddleware",
     "django.middleware.security.SecurityMiddleware",
+    "whitenoise.middleware.WhiteNoiseMiddleware",
     "django.contrib.sessions.middleware.SessionMiddleware",
     "django.middleware.common.CommonMiddleware",
     "django.middleware.csrf.CsrfViewMiddleware",
@@ -133,7 +134,10 @@ USE_I18N = True
 USE_TZ = True
 
 STATIC_URL = "static/"
-STATIC_ROOT = BASE_DIR / "staticfiles"
+# On Vercel there is no collectstatic step: WhiteNoise serves the admin's CSS/JS
+# straight from the installed packages (vercel.json routes /static/* here).
+STATIC_ROOT = None if ON_VERCEL else BASE_DIR / "staticfiles"
+WHITENOISE_USE_FINDERS = True
 
 # Built web app (frontend/dist). Served by Django locally for an all-in-one dev
 # server; on Vercel it is served directly from the CDN.
