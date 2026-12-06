@@ -109,8 +109,11 @@ Environment variables (see `.env.example`):
 | `AUTO_MIGRATE` | on on Vercel | Run migrations on cold start |
 | `SEED_DEMO` | on | Create the demo accounts and sample data |
 | `ALLOWED_HOSTS` | `*` | Comma-separated hostnames |
+| `DJANGO_SUPERUSER_USERNAME` / `DJANGO_SUPERUSER_PASSWORD` / `DJANGO_SUPERUSER_EMAIL` | – | If set, the Django admin account is created on startup (only when it does not exist yet) |
 
-To manage crops and MSP values, create an admin user (`python manage.py createsuperuser` against the same database) and use `/admin/`.
+### Admin panel
+
+Crops, MSP values, users, listings and deals are managed at `/admin/`. To create the admin account on Vercel, add `DJANGO_SUPERUSER_USERNAME` and `DJANGO_SUPERUSER_PASSWORD` (and optionally `DJANGO_SUPERUSER_EMAIL`) under **Settings → Environment Variables**, then redeploy. Changing these variables later does not change an existing account; change the password from the admin itself. Locally, use `python manage.py createsuperuser`.
 
 ## API overview
 
